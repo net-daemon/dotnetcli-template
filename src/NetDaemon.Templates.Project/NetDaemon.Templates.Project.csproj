@@ -1,12 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <PackageId>NetDaemon.Templates.Project</PackageId>
-    <PackageVersion>25.45.0</PackageVersion>
+    <PackageVersion>26.48.0</PackageVersion>
     <PackageType>Template</PackageType>
+    <ContentTargetFolders>content</ContentTargetFolders>
     <Title>Netdaemon project template for dotnet cli</Title>
     <Authors>helto4real</Authors>
     <Description>This package provides project templates for the dotnet cli</Description>

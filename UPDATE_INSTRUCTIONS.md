@@ -23,16 +23,16 @@ Update the following files:
 
 **Changes required:**
 - Update `<TargetFramework>` to the new .NET version (e.g., `net11.0`)
-- Update `<LangVersion>` to the corresponding C# version:
-  - .NET 10 → C# 14.0
-  - .NET 11 → C# 15.0
-  - .NET 12 → C# 16.0
-  - (Pattern: .NET version - 4 = LangVersion offset from C# 10.0)
+- Match `<LangVersion>` to the NetDaemon release. V7 uses C# 14.0 on .NET 11.
+- Match the template package version and both projects' NetDaemon package
+  references to the NetDaemon release. Use the same code generator version in
+  both `.config/dotnet-tools.json` manifests and Dev Container Dockerfiles.
 
 ### 2. Dockerfiles
 Update the following files:
 - `src/NetDaemon.Templates.Project/templates/netdaemon/Dockerfile`
 - `src/NetDaemon.Templates.Project/templates/netdaemon_src/Dockerfile`
+- Both templates' `.devcontainer/Dockerfile`
 
 **Changes required:**
 - Update `FROM mcr.microsoft.com/dotnet/sdk:X.0` to new version
@@ -60,11 +60,13 @@ After making changes:
 2. Check for any hardcoded SDK version numbers
 3. Verify all Dockerfiles reference the same version
 4. Ensure GitHub Actions and project files are consistent
+5. Pack the template, install the package, and generate both `nd-project` and
+   `nd-src-project`. Restore the tools and build both generated projects.
 
 ### Example Update Pattern
 When updating from .NET 10 to .NET 11:
 - `net10.0` → `net11.0`
-- `LangVersion>14.0` → `LangVersion>15.0`
+- Keep `<LangVersion>14.0</LangVersion>` for NetDaemon V7
 - `dotnet/sdk:10.0` → `dotnet/sdk:11.0`
 - `dotnet/aspnet:10.0` → `dotnet/aspnet:11.0`
 - `bin/Debug/net10.0/` → `bin/Debug/net11.0/`
@@ -73,5 +75,6 @@ When updating from .NET 10 to .NET 11:
 ---
 
 ## Version History
+- 2026-12-04: Updated to .NET 11 / C# 14.0 for NetDaemon V7 (`26.48.0`)
 - 2025-11-14: Updated to .NET 10 / C# 14.0
 - Previous: .NET 9 / C# 13.0
