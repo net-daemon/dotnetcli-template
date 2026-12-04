@@ -1,7 +1,8 @@
 # Project template for binary deploy
 This is the project template for binary deploy. This allows you to build a binary package and deploy it to NetDaemon.
 
-This is generated using NetDaemon runtime version 5 and .NET 9.
+This template targets NetDaemon V7 on .NET 11. Use the .NET 11 SDK for
+local development.
 
 ## Getting started
 Please see [netdaemon.xyz](https://netdaemon.xyz/docs) more information about getting starting developing apps for Home Assistant using NetDaemon.

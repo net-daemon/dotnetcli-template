@@ -1,7 +1,8 @@
 # Project template for source deploy
 This is the project template for source deploy. You will use this template if you want to deploy your NetDaemon apps as is and let NetDaemon runtime compile them at run-time. This allows you to easier edit the files in source editor in Home Assistant like Visual Studio Code server.  
 
-This is generated using NetDaemon runtime version 5 and .NET 9.
+This template targets NetDaemon V7 on .NET 11. Use the .NET 11 SDK for
+local development.
 
 ## Getting started
 Please see [netdaemon.xyz](https://netdaemon.xyz) for more information about getting starting developing apps for Home Assistant using NetDaemon.
