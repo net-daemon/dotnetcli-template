@@ -24,14 +24,14 @@ jobs:
         run: |
           latest=$(git describe --tags $(git rev-list --tags --max-count=1))
           echo Current version:    $latest
-          echo "::set-output name=version::$latest"
+          echo "version=$latest" >> "$GITHUB_OUTPUT"
 
       - name: 🥅 Install .NET 11
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "11.0.x" # SDK Version
 
-      - name: 🎁 Pack AppModel
+      - name: 🎁 Pack templates
         run: dotnet pack . --configuration Release -p:PackageVersion=${{ steps.version.outputs.version }}
 
       - name: 🔓 Login to NuGet
