@@ -36,20 +36,25 @@ jobs:
           grep '^version=' pins.txt >> "$GITHUB_OUTPUT"
 
   template:
-    name: 🔨 ${{ matrix.template }}
+    name: 🔨 ${{ matrix.template }} (${{ matrix.name }})
     needs: pins
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        template:
-          - nd-project
-          - nd-src-project
+        include:
+          - template: nd-project
+            name: CiApps
+          # '-' and '.' make the file name differ from the identifier-safe name that sourceName uses
+          - template: nd-project
+            name: my-net.daemon-apps
+          - template: nd-src-project
+            name: CiApps
     env:
       HIVE: ${{ github.workspace }}/../hive
       PACKAGES: ${{ github.workspace }}/../packages
-      PROJECT: ${{ github.workspace }}/../generated/${{ matrix.template }}
+      PROJECT: ${{ github.workspace }}/../generated/${{ matrix.name }}
       NETDAEMON_VERSION: ${{ needs.pins.outputs.version }}
     steps:
       - name: 📤 Checkout the repository
@@ -67,7 +72,19 @@ jobs:
         run: dotnet new install "$PACKAGES/NetDaemon.Templates.Project.0.0.0-ci.nupkg" --debug:custom-hive "$HIVE"
 
       - name: 🏗️ Generate ${{ matrix.template }}
-        run: dotnet new ${{ matrix.template }} --name CiApps --output "$PROJECT" --debug:custom-hive "$HIVE"
+        run: dotnet new ${{ matrix.template }} --name "${{ matrix.name }}" --output "$PROJECT" --debug:custom-hive "$HIVE"
+
+      - name: 🔗 Check project file references
+        working-directory: ${{ env.PROJECT }}
+        run: |
+          references=$(grep -ohE '[^/"* ]+\.csproj' Dockerfile .vscode/tasks.json | sort -u)
+          echo "Referenced project files:" $references
+          for reference in $references; do
+            if [[ ! -f "$reference" ]]; then
+              echo "::error::Generated files reference $reference, which does not exist. Project files: $(ls *.csproj)"
+              exit 1
+            fi
+          done
 
       - name: 🧰 Restore local tools
         working-directory: ${{ env.PROJECT }}
@@ -82,8 +99,17 @@ jobs:
       - name: 📌 Check resolved NetDaemon versions
         run: python3 .github/scripts/check_netdaemon_pins.py generated "$PROJECT" "$NETDAEMON_VERSION"
 
-      - name: 🐳 Build the deployment image
-        run: docker build --tag ci-deploy "$PROJECT"
+      - name: 🐳 Build and start the deployment image
+        run: |
+          docker build --tag ci-deploy "$PROJECT"
+          # No Home Assistant is running, so the app only has to start the runtime before it is stopped
+          timeout 30 docker run --rm ci-deploy > deploy.log 2>&1 || true
+          sed 's/\x1b\[[0-9;]*m//g' deploy.log > deploy.txt
+          head -n 20 deploy.txt
+          if ! grep -q "Starting NetDaemon runtime version $NETDAEMON_VERSION" deploy.txt; then
+            echo "::error::The deployment image did not start NetDaemon $NETDAEMON_VERSION"
+            exit 1
+          fi
 
       - name: 🐳 Build the Dev Container image
         run: |

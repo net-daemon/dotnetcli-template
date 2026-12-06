@@ -7,10 +7,10 @@ RUN dotnet restore
 
 # Copy everything else and build
 COPY . ./
-RUN dotnet publish -c Release -o out ./NetDaemonApps.csproj
+RUN dotnet publish -c Release -o out ./NetDaemonProjectFileName.csproj
 
 # Build runtime image
 FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 COPY --from=build-env /app/out .
-ENTRYPOINT ["dotnet", "NetDaemonApps.dll"]
+ENTRYPOINT ["dotnet", "NetDaemonProjectFileName.dll"]
