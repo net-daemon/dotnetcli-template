@@ -1,4 +1,4 @@
 FROM mcr.microsoft.com/dotnet/sdk:11.0
 
 ENV PATH="/root/.dotnet/tools:${PATH}"
-RUN dotnet tool install -g NetDaemon.HassModel.CodeGen --version 26.48.0
+RUN dotnet tool install -g NetDaemon.HassModel.CodeGen --version 26.48.1
