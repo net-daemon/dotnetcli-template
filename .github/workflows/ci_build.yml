@@ -1,0 +1,122 @@
+#### Pack the templates, generate both projects and build them
+name: 🛠️ CI build check
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1" # Mondays 3 AM UTC, catches changes in the floating .NET base images
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pins:
+    name: 📌 Check NetDaemon pins
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.pins.outputs.version }}
+    steps:
+      - name: 📤 Checkout the repository
+        uses: actions/checkout@v7
+
+      - name: 📌 Check that both templates pin one NetDaemon version
+        id: pins
+        run: |
+          python3 .github/scripts/check_netdaemon_pins.py source src/NetDaemon.Templates.Project/templates | tee pins.txt
+          grep '^version=' pins.txt >> "$GITHUB_OUTPUT"
+
+  template:
+    name: 🔨 ${{ matrix.template }} (${{ matrix.name }})
+    needs: pins
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - template: nd-project
+            name: CiApps
+          # '-' and '.' make the file name differ from the identifier-safe name that sourceName uses
+          - template: nd-project
+            name: my-net.daemon-apps
+          - template: nd-src-project
+            name: CiApps
+    env:
+      HIVE: ${{ github.workspace }}/../hive
+      PACKAGES: ${{ github.workspace }}/../packages
+      PROJECT: ${{ github.workspace }}/../generated/${{ matrix.name }}
+      NETDAEMON_VERSION: ${{ needs.pins.outputs.version }}
+    steps:
+      - name: 📤 Checkout the repository
+        uses: actions/checkout@v7
+
+      - name: 🥅 Install .NET 11
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: 🎁 Pack the templates
+        run: dotnet pack . --configuration Release -p:PackageVersion=0.0.0-ci --output "$PACKAGES"
+
+      - name: 📥 Install the templates in an isolated hive
+        run: dotnet new install "$PACKAGES/NetDaemon.Templates.Project.0.0.0-ci.nupkg" --debug:custom-hive "$HIVE"
+
+      - name: 🏗️ Generate ${{ matrix.template }}
+        run: dotnet new ${{ matrix.template }} --name "${{ matrix.name }}" --output "$PROJECT" --debug:custom-hive "$HIVE"
+
+      - name: 🔗 Check project file references
+        working-directory: ${{ env.PROJECT }}
+        run: |
+          references=$(grep -ohE '[^/"* ]+\.csproj' Dockerfile .vscode/tasks.json | sort -u)
+          echo "Referenced project files:" $references
+          for reference in $references; do
+            if [[ ! -f "$reference" ]]; then
+              echo "::error::Generated files reference $reference, which does not exist. Project files: $(ls *.csproj)"
+              exit 1
+            fi
+          done
+
+      - name: 🧰 Restore local tools
+        working-directory: ${{ env.PROJECT }}
+        run: |
+          dotnet tool restore
+          dotnet nd-codegen -help
+
+      - name: 🛠️ Build the generated project
+        working-directory: ${{ env.PROJECT }}
+        run: dotnet build --configuration Release -p:TreatWarningsAsErrors=true
+
+      - name: 📌 Check resolved NetDaemon versions
+        run: python3 .github/scripts/check_netdaemon_pins.py generated "$PROJECT" "$NETDAEMON_VERSION"
+
+      - name: 🐳 Build and start the deployment image
+        run: |
+          docker build --tag ci-deploy "$PROJECT"
+          # No Home Assistant is running, so the app only has to start the runtime before it is stopped
+          timeout 30 docker run --rm ci-deploy > deploy.log 2>&1 || true
+          sed 's/\x1b\[[0-9;]*m//g' deploy.log > deploy.txt
+          head -n 20 deploy.txt
+          if ! grep -q "Starting NetDaemon runtime version $NETDAEMON_VERSION" deploy.txt; then
+            echo "::error::The deployment image did not start NetDaemon $NETDAEMON_VERSION"
+            exit 1
+          fi
+
+      - name: 🐳 Build the Dev Container image
+        run: |
+          docker build --tag ci-devcontainer "$PROJECT/.devcontainer"
+          installed=$(docker run --rm ci-devcontainer dotnet tool list --global | awk '$1 == "netdaemon.hassmodel.codegen" { print $2 }')
+          echo "nd-codegen in the Dev Container: ${installed:-missing}"
+          if [[ "$installed" != "$NETDAEMON_VERSION" ]]; then
+            echo "::error::The Dev Container installs nd-codegen ${installed:-missing}, expected $NETDAEMON_VERSION"
+            exit 1
+          fi

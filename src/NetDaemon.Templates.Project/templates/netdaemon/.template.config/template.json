@@ -10,7 +10,19 @@
     "language": "C#",
     "type": "project"
   },
+  "forms": {
+    "identity": {
+      "identifier": "identity"
+    }
+  },
   "symbols": {
+    "projectFileName": {
+      "type": "derived",
+      "valueSource": "name",
+      "valueTransform": "identity",
+      "replaces": "NetDaemonProjectFileName",
+      "description": "The project name exactly as the generated .csproj file name uses it, for references to the project file and its assembly. sourceName replaces NetDaemonApps with an identifier-safe form, which differs when the name contains characters such as '-'."
+    },
     "host": {
       "type": "parameter",
       "datatype": "text",
